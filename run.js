@@ -4,7 +4,6 @@ const fs = require('node:fs');
 const path = require('node:path');
 const os = require('node:os');
 const leagues = require('./src/leagues');
-const { fresh } = require('./src/engine');
 const { place, collect } = require('./src/turn');
 const { createSite } = require('./src/site');
 const { launchBrowser } = require('./src/page/browser');
@@ -20,22 +19,10 @@ const log = (line = '') => { console.log(line); fs.appendFileSync(path.join(dir,
   if (args.includes('--reset') && fs.existsSync(file)) fs.renameSync(file, `${file}.${Date.now()}.bak`);
   const bankroll = value('--bankroll', 10000);
   const state = fs.existsSync(file) ? JSON.parse(fs.readFileSync(file, 'utf8'))
-    : { start: bankroll, balance: bankroll, lowest: bankroll, pot: fresh(), lanes: {}, turn: 0, rounds: 0, pending: null };
-  if (!state.pot) {                      // older save: merge the separate pots into the shared one
-    const old = state.pots ? { LEADER: { pots: state.pots, net: 0, played: 0 } } : state.lanes || {};
-    if (state.pending && !state.pending.bets) {
-      const { league, week, kickoff, ...bet } = state.pending;
-      state.pending = { league, week, kickoff, bets: [{ lane: 'LEADER', ...bet }] };
-    }
-    for (const bet of state.pending?.bets || []) bet.share = old[bet.lane]?.pots || fresh();
-    const open = new Set((state.pending?.bets || []).map((b) => b.lane));
-    state.pot = fresh();
-    for (const [name, lane] of Object.entries(old)) {
-      if (!open.has(name)) for (const k of Object.keys(state.pot)) state.pot[k] += lane.pots?.[k] || 0;
-      delete lane.pots;
-    }
-    state.lanes = old;
-    delete state.pots;
+    : { start: bankroll, balance: bankroll, lowest: bankroll, lanes: {}, turn: 0, rounds: 0, pending: null };
+  if (state.pot) {
+    console.error('data/state.json is from the shared-pot version. Start clean with: node run.js --reset');
+    process.exit(1);
   }
   const save = () => fs.writeFileSync(file, JSON.stringify(state, null, 2));
   const config = {

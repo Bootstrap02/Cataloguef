@@ -20,4 +20,4 @@ It reads BetKing virtuals and prints the bets it WOULD place. It has no bet-plac
 
 ## Target groups
 Each week: LEADER (table top), plus HIGH/LOW 6, 5 and 4 (by the first digit of the Win&GG odd).
-All use one balance and one shared pot, split equally between the bets of a round. Each group's profit is shown.
+All use one balance. Each group keeps its own pot and clears it only when it wins.

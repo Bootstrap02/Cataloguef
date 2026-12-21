@@ -1,12 +1,9 @@
 // One turn: pick the targets, "place" (console only), wait for the results, update each target's pot.
-// One balance and ONE POT for every group and league. The bets of a round split the pot equally between them,
-// so a loss is chased once, not once by every group.
+// One shared balance. Every group (leader, high 6, low 6, ...) keeps its OWN pot, carried across the three leagues.
 const { fresh, stakes, settle, resultOf } = require('./engine');
 const N = (x) => `N${Math.round(x).toLocaleString('en-NG')}`;
 const LANES = ['LEADER', 'HIGH 6', 'HIGH 5', 'HIGH 4', 'LOW 6', 'LOW 5', 'LOW 4'];
-const laneOf = (state, name) => (state.lanes[name] ||= { net: 0, played: 0 });
-const divide = (pot, n) => Object.fromEntries(Object.entries(pot).map(([k, v]) => [k, v / n]));
-const join = (a, b) => Object.fromEntries(Object.keys(a).map((k) => [k, a[k] + b[k]]));
+const laneOf = (state, name) => (state.lanes[name] ||= { pots: fresh(), net: 0, played: 0 });
 const id = (m) => `${m.home}-${m.away}`;
 
 async function pickTeam(site, league, round, log) {
@@ -66,30 +63,28 @@ async function place(site, state, league, { log, save, sleep }) {
   if (Date.now() >= round.kickoff) { save(); return log('  MISSED: kick-off passed while reading, nothing placed'); }
 
   const bets = [];
-  const share = divide(state.pot, chosen.length || 1);
-  let untouched = fresh();                                   // shares of bets that were not placed
   for (const name of LANES) {
     const pick = picks[name];
     if (!pick) { if (name !== 'LEADER') log(`  [${name}] no team in this group`); continue; }
     const side = pick.isHome ? '1&OV' : '2&OV';
     const odds = { gg: pick.gg, o15: over['1.5'][id(pick.match)]?.[side], o25: over['2.5'][id(pick.match)]?.[side], win: wins[id(pick.match)]?.[pick.isHome ? 0 : 2] };
-    if (!odds.o15 || !odds.o25 || !odds.win) { untouched = join(untouched, share); log(`  [${name}] skipped: an odd was not read for ${pick.team}`); continue; }
-    const s = stakes(share, odds);
+    if (!odds.o15 || !odds.o25 || !odds.win) { log(`  [${name}] skipped: an odd was not read for ${pick.team}`); continue; }
+    const s = stakes(laneOf(state, name).pots, odds);
     const cost = s.gg + s.o25 + s.o15 + s.win;
-    if (cost > state.balance) { untouched = join(untouched, share); log(`  [${name}] skipped: needs ${N(cost)}, balance is ${N(state.balance)}`); continue; }
+    if (cost > state.balance) { log(`  [${name}] skipped: needs ${N(cost)}, balance is ${N(state.balance)}`); continue; }
     state.balance -= cost;
-    bets.push({ lane: name, home: pick.match.home, away: pick.match.away, isHome: pick.isHome, odds, stakes: s, share });
+    bets.push({ lane: name, home: pick.match.home, away: pick.match.away, isHome: pick.isHome, odds, stakes: s });
     log(`  [${name}] ${pick.team} (${id(pick.match)})  GG ${N(s.gg)}@${odds.gg} | O2.5 ${N(s.o25)}@${odds.o25} | O1.5 ${N(s.o15)}@${odds.o15} | Win ${N(s.win)}@${odds.win} | total ${N(cost)}`);
   }
   state.lowest = Math.min(state.lowest, state.balance);
-  if (bets.length) state.pending = { league: league.key, week: round.week, kickoff: round.kickoff, untouched, bets };
+  if (bets.length) state.pending = { league: league.key, week: round.week, kickoff: round.kickoff, bets };
   else if (chosen.length) state.stopped = 'the balance cannot cover any of the next bets';
   save();
   return null;
 }
 
 async function collect(site, state, league, { log, save, sleep }) {
-  const { week, kickoff, bets, untouched = fresh() } = state.pending;
+  const { week, kickoff, bets } = state.pending;
   await sleep(kickoff + 45000 - Date.now());
   for (let attempt = 1; attempt <= 6; attempt++) {
     await site.open(league);
@@ -97,25 +92,23 @@ async function collect(site, state, league, { log, save, sleep }) {
     const rows = bets.map((b) => card?.rows.find((r) => r.home === b.home && r.away === b.away));
     if (rows.every(Boolean)) {
       log(`  ---------- results, Week ${week} ----------`);
-      let pot = untouched;
       const before = state.balance + bets.reduce((t, b) => t + b.stakes.gg + b.stakes.o25 + b.stakes.o15 + b.stakes.win, 0);
       bets.forEach((bet, i) => {
         const lane = laneOf(state, bet.lane);
         const result = resultOf(bet.isHome, { home: rows[i].ft[0], away: rows[i].ft[1] });
-        const done = settle(bet.share, bet.odds, bet.stakes, result);
-        pot = join(pot, done.pots);
+        const done = settle(lane.pots, bet.odds, bet.stakes, result);
+        lane.pots = done.pots;
         lane.net += done.back - done.cost;
         lane.played += 1;
         state.balance += done.back;
         log(`  [${bet.lane}] ${bet.home} ${rows[i].ft[0]}-${rows[i].ft[1]} ${bet.away} => ${result}  returned ${N(done.back)}`);
       });
-      state.pot = pot;
       log('  -- progress of each group --');
       for (const name of LANES) {
         const g = state.lanes[name];
-        if (g) log(`  ${name.padEnd(7)} profit ${N(g.net).padStart(9)} | bets ${g.played} | average ${N(g.net / g.played)} a bet`);
+        if (g) log(`  ${name.padEnd(7)} profit ${N(g.net).padStart(9)} | bets ${g.played} | average ${N(g.net / g.played)} a bet | pot ${N(g.pots.gg)}/${N(g.pots.o25)}/${N(g.pots.o15)}/${N(g.pots.add)}`);
       }
-      log(`  shared pot: GG ${N(pot.gg)}  O2.5 ${N(pot.o25)}  O1.5 ${N(pot.o15)}  Add ${N(pot.add)}`);
+      log('  (pot = carried loss: GG / O2.5 / O1.5 / Add)');
       state.rounds += 1;
       state.pending = null;
       save();
