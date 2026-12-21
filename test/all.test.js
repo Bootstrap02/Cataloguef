@@ -2,7 +2,7 @@ const test = require('node:test');
 const assert = require('node:assert');
 const { fresh, stakes, settle, resultOf } = require('../src/engine');
 const { parseLeader } = require('../src/site');
-const { place, collect } = require('../src/turn');
+const { place, collect, pickExtras } = require('../src/turn');
 const leagues = require('../src/leagues');
 
 test('every recorded round gives the same stakes as the sheet', () => {
@@ -21,24 +21,27 @@ test('results and table', () => {
   assert.strictEqual(resultOf(true, { home: 2, away: 1 }), 'GG');
   assert.deepStrictEqual(parseLeader('Team P W D L GF GA GD PTS 01 ARS 35 22 6 7 67 30 37 72 02 BOU 35'), { team: 'ARS', played: 35 });
 });
-test('a full turn on a fake site, and the below-3.00 skip', async () => {
-  let gg = 3.18;
+test('extra groups: highest and lowest 6, 5, 4', () => {
+  const p = pickExtras([6.1, 6.97, 6.5, 5.2, 3.9, 7.1].map((gg) => ({ gg })));
+  assert.deepStrictEqual([p['HIGH 6'].gg, p['LOW 6'].gg, p['HIGH 5'].gg, p['LOW 5'], p['HIGH 4']], [6.97, 6.1, 5.2, undefined, undefined]);
+});
+test('a full turn: leader and an extra share the balance, one shared pot', async () => {
   const site = {
     open: async () => {},
     upcoming: async () => ({ week: 36, name: 'Week 36', kickoff: Date.now() + 90000, matches: [{ home: 'BRE', away: 'ARS' }] }),
     leader: async () => ({ team: 'ARS', played: 35 }),
-    winOdds: async () => 1.52,
-    marketOdd: async (r, m, category) => (category.includes('GG') ? gg : category.includes('1.5') ? 1.83 : 2.33),
+    winOdds: async () => ({ 'BRE-ARS': [4.2, 3.9, 1.52] }),
+    marketOdds: async (r, m, category) => ({ 'BRE-ARS': category.includes('GG') ? { '1&GG': 6.4, '2&GG': 3.18 } : { '1&OV': 5, '2&OV': 2 } }),
     cards: async () => [{ week: 36, rows: [{ home: 'BRE', away: 'ARS', ft: [0, 2] }] }],
   };
-  const state = { start: 10000, balance: 10000, lowest: 10000, pots: fresh(), rounds: 0, pending: null };
+  const state = { start: 10000, balance: 10000, lowest: 10000, pot: fresh(), lanes: {}, rounds: 0, pending: null };
   const tools = { log: () => {}, save: () => {}, sleep: async () => {} };
   await place(site, state, leagues[0], tools);
-  assert.ok(state.pending);
+  assert.deepStrictEqual(state.pending.bets.map((b) => b.lane), ['LEADER', 'HIGH 6']);
   await collect(site, state, leagues[0], tools);
-  assert.strictEqual(state.rounds, 1);
-  assert.ok(state.pots.gg > 0);
-  gg = 2.9;
+  const lost = state.pot.gg;
   await place(site, state, leagues[0], tools);
-  assert.strictEqual(state.pending, null);
+  assert.strictEqual(state.pending.bets.reduce((t, b) => t + b.share.gg, 0), lost);   // chased once, not twice
+  await collect(site, state, leagues[0], tools);
+  assert.strictEqual(Math.round(state.balance - 10000), Math.round(state.lanes.LEADER.net + state.lanes['HIGH 6'].net));
 });

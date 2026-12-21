@@ -17,3 +17,7 @@ It reads BetKing virtuals and prints the bets it WOULD place. It has no bet-plac
 - `src/site.js` and `src/page/` read the website
 - `src/leagues.js` turn order and default teams
 - `data/` (created when run) `log.txt` everything printed, `state.json` pot and balance, `screenshots/` problems
+
+## Target groups
+Each week: LEADER (table top), plus HIGH/LOW 6, 5 and 4 (by the first digit of the Win&GG odd).
+All use one balance and one shared pot, split equally between the bets of a round. Each group's profit is shown.

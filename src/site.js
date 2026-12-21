@@ -48,28 +48,32 @@ function createSite({ page, url, log }) {
     return found;
   }
 
-  // the 1 / X / 2 odds shown on the default (Popular) view
-  async function winOdds(round, match, isHome) {
-    const values = await page.evaluate(({ name, home }) => {
+  // the 1 / X / 2 odds of every fixture, shown on the default (Popular) view
+  async function winOdds(round) {
+    const rows = (await reader.readRounds(page)).find((r) => r.name === round.name);
+    const all = await page.evaluate((name) => {
       const text = (e) => (e?.textContent || '').trim().toUpperCase();
       const box = [...document.querySelectorAll('[data-testid="league-round"]')].find((r) => text(r.querySelector('[data-testid="round-name"]')) === name);
-      const row = [...(box?.querySelectorAll('[data-testid="match"]') || [])].find((m) => text(m.querySelector('[data-testid="teams-home-name"]')) === home);
-      return [...(row?.querySelectorAll('[data-testid="match-odd-value"]') || [])].map(text);
-    }, { name: round.name.toUpperCase(), home: match.home });
-    return values.length >= 3 ? reader.parseOdd(values[isHome ? 0 : 2]) : null;
+      return [...(box?.querySelectorAll('[data-testid="match"]') || [])].map((m) => [...m.querySelectorAll('[data-testid="match-odd-value"]')].map(text));
+    }, round.name.toUpperCase());
+    return Object.fromEntries((rows?.matches || []).map((m, i) => [`${m.home}-${m.away}`.toUpperCase(), (all[i] || []).slice(0, 3).map(reader.parseOdd)]));
   }
 
-  async function marketOdd(round, match, category, label) {
-    const opened = await market.openMarketCategory(category, { roundName: round.name, ...match }, { market: category });
+  // opens a market once, then reads the wanted labels for each fixture
+  async function marketOdds(round, matches, category, labels) {
+    const opened = await market.openMarketCategory(category, { roundName: round.name, ...matches[0] }, { market: category });
     if (opened.status !== 'MARKET_CATEGORY_OPENED') throw new Error(`${category} did not open (${opened.status})`);
-    const { grid } = await reader.readFixtureGrid(page, round.name, match.home, match.away, { expectedLabels: [label] });
-    const hit = Object.entries(grid).find(([k]) => key(k) === key(label));
-    const value = hit && reader.parseOdd(hit[1]);
-    if (!value) throw new Error(`no ${label} odd under ${category} (saw: ${Object.keys(grid).join(', ') || 'nothing'})`);
-    return value;
+    const out = {};
+    for (const match of matches) {
+      const { grid } = await reader.readFixtureGrid(page, round.name, match.home, match.away, { expectedLabels: labels });
+      const found = Object.fromEntries(Object.entries(grid).map(([k, v]) => [key(k), reader.parseOdd(v)]));
+      if (!labels.some((l) => found[key(l)])) log(`  no ${category} odds for ${match.home} v ${match.away}`);
+      out[`${match.home}-${match.away}`] = found;
+    }
+    return out;
   }
 
   const cards = async (league) => (await results.readCards(league)).cards.filter((c) => c.complete);
-  return { open, upcoming, leader, winOdds, marketOdd, cards };
+  return { open, upcoming, leader, winOdds, marketOdds, cards };
 }
 module.exports = { createSite, parseLeader };
