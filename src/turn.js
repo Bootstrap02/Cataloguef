@@ -67,7 +67,7 @@ async function collect(site, state, league, { log, save, sleep }) {
       save();
       log(`  FT ${bet.home} ${row.ft[0]}-${row.ft[1]} ${bet.away}  =>  ${result}  returned ${N(done.back)}`);
       log(`  pot: GG ${N(done.pots.gg)}  O2.5 ${N(done.pots.o25)}  O1.5 ${N(done.pots.o15)}  Add ${N(done.pots.add)}`);
-      log(`  balance ${N(state.balance)}  profit ${N(state.balance - state.start)}  lowest ${N(state.lowest)}  rounds ${state.rounds}`);
+      log(`  balance \x1b[92m${N(state.balance)}\x1b[0m  profit ${N(state.balance - state.start)}  lowest ${N(state.lowest)}  rounds ${state.rounds}`);
       return true;
     }
     log('  result not up yet');

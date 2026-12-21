@@ -33,7 +33,7 @@ const log = (line = '') => { console.log(line); fs.appendFileSync(path.join(dir,
   const stopAt = state.rounds + value('--rounds', Infinity);
   let errors = 0;
   delete state.stopped;
-  log(`Catalog F started ${new Date().toLocaleString()}  balance N${Math.round(state.balance)}  (simulation only, Ctrl+C to stop)`);
+  log(`Catalog F started ${new Date().toLocaleString()}  balance \x1b[92mN${Math.round(state.balance)}\x1b[0m  (simulation only, Ctrl+C to stop)`);
 
   while (state.rounds < stopAt && !state.stopped && errors < 9) {
     const league = leagues.find((l) => l.key === state.pending?.league) || leagues[state.turn % 3];
