@@ -24,7 +24,7 @@ const log = (line = '') => { console.log(line); fs.appendFileSync(path.join(dir,
     console.error('data/state.json is from the shared-pot version. Start clean with: node run.js --reset');
     process.exit(1);
   }
-  const known = new Set([...LANES, '2ND', '3RD', '4TH']);   // older saves from the top-two / top-four versions
+  const known = new Set([...LANES, 'OVER', '2ND', '3RD', '4TH']);   // older saves from the top-two / top-four versions
   if ([...Object.keys(state.lanes), ...(state.pending?.bets || []).map((b) => b.lane)].some((name) => !known.has(name))) {
     console.error('data/state.json is from the odds-band version (HIGH 6, LOW 4 ...). Start clean with: node run.js --reset');
     process.exit(1);
