@@ -4,7 +4,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const os = require('node:os');
 const leagues = require('./src/leagues');
-const { place, collect } = require('./src/turn');
+const { place, collect, LANES } = require('./src/turn');
 const { createSite } = require('./src/site');
 const { launchBrowser } = require('./src/page/browser');
 
@@ -22,6 +22,11 @@ const log = (line = '') => { console.log(line); fs.appendFileSync(path.join(dir,
     : { start: bankroll, balance: bankroll, lowest: bankroll, lanes: {}, turn: 0, rounds: 0, pending: null };
   if (state.pot) {
     console.error('data/state.json is from the shared-pot version. Start clean with: node run.js --reset');
+    process.exit(1);
+  }
+  const known = new Set(LANES);
+  if ([...Object.keys(state.lanes), ...(state.pending?.bets || []).map((b) => b.lane)].some((name) => !known.has(name))) {
+    console.error('data/state.json is from the odds-band version (HIGH 6, LOW 4 ...). Start clean with: node run.js --reset');
     process.exit(1);
   }
   const save = () => fs.writeFileSync(file, JSON.stringify(state, null, 2));

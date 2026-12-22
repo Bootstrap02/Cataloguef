@@ -6,10 +6,15 @@ const { createResultsWindow } = require('./page/resultsWindow');
 const timer = (t) => { const m = /(\d{1,2}):(\d{2})/.exec(t || ''); return m ? +m[1] * 60 + +m[2] : null; };
 const key = (label) => label.toUpperCase().replace(/[\s.]/g, '');
 
-// "01 ARS 35 22 6 7 67 30 37 72" -> { team: 'ARS', played: 35 }
-function parseLeader(text) {
-  const m = /(?:^|\s)0?1\s+([A-Z]{2,4})\s+(\d{1,2})(?:\s+[+-]?\d+){7}/.exec(String(text).replace(/\s+/g, ' '));
-  return m ? { team: m[1], played: +m[2] } : null;
+// "01 ARS 35 22 6 7 67 30 37 72 02 BOU ..." -> [{ rank: 1, team: 'ARS', played: 35 }, ...] for the first four rows
+function parseTable(text, rows = 4) {
+  const flat = String(text).replace(/\s+/g, ' ');
+  const out = [];
+  for (let rank = 1; rank <= rows; rank++) {
+    const m = new RegExp(`(?:^| )0?${rank} ([A-Z]{2,4}) (\\d{1,2})(?: [+-]?\\d+){7}`).exec(flat);
+    if (m) out.push({ rank, team: m[1], played: +m[2] });
+  }
+  return out;
 }
 
 function createSite({ page, url, log }) {
@@ -38,12 +43,12 @@ function createSite({ page, url, log }) {
     return { week, name: round.name, matches, kickoff: Date.now() + seconds * 1000 };
   }
 
-  async function leader() {
+  async function table() {
     await page.locator('[data-testid="standings-button"]').first().click();
     await page.waitForTimeout(1500);
     await page.getByText(/^Standings$/i).first().click().catch(() => {});
     await page.waitForTimeout(1500);
-    const found = parseLeader(await page.evaluate(() => document.body.innerText));
+    const found = parseTable(await page.evaluate(() => document.body.innerText));
     await results.closeWindow().catch(() => {});
     return found;
   }
@@ -74,6 +79,6 @@ function createSite({ page, url, log }) {
   }
 
   const cards = async (league) => (await results.readCards(league)).cards.filter((c) => c.complete);
-  return { open, upcoming, leader, winOdds, marketOdds, cards };
+  return { open, upcoming, table, winOdds, marketOdds, cards };
 }
-module.exports = { createSite, parseLeader };
+module.exports = { createSite, parseTable };

@@ -19,5 +19,5 @@ It reads BetKing virtuals and prints the bets it WOULD place. It has no bet-plac
 - `data/` (created when run) `log.txt` everything printed, `state.json` pot and balance, `screenshots/` problems
 
 ## Target groups
-Each week: LEADER (table top), plus HIGH/LOW 6, 5 and 4 (by the first digit of the Win&GG odd).
-All use one balance. Each group keeps its own pot and clears it only when it wins.
+Each week the top four of the table: 1ST, 2ND, 3RD, 4TH (a group is skipped when its Win&GG odd is below 3.00).
+In weeks 1 and 2 only 1ST plays, using the default team. All groups use one balance; each keeps its own pot.
