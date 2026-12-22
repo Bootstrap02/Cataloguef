@@ -92,11 +92,12 @@ async function place(site, state, league, { log, save, sleep }) {
 
 async function collect(site, state, league, { log, save, sleep }) {
   const { week, kickoff, bets } = state.pending;
-  await sleep(kickoff + 20000 - Date.now());
+  const seen = site.watch ? await site.watch(bets, kickoff) : null;   // no clicking
+  if (!seen) await sleep(kickoff + 20000 - Date.now());
   const giveUp = Date.now() + 240000;
   for (let attempt = 1; attempt === 1 || (Date.now() < giveUp && attempt < 80); attempt++) {
-    if (attempt % 5 === 1) await site.open(league);
-    const card = (await site.cards(league, week).catch((e) => { if (attempt > 3) throw e; return []; })).find((c) => c.week === week);
+    if (attempt % 5 === 1 && !seen) await site.open(league);
+    const card = seen || (await site.cards(league, week).catch((e) => { if (attempt > 3) throw e; return []; })).find((c) => c.week === week);
     const rows = bets.map((b) => card?.rows.find((r) => r.home === b.home && r.away === b.away));
     if (rows.every(Boolean)) {
       log(`  ---------- results, Week ${week} (read ${Math.round((Date.now() - kickoff) / 1000)}s after kick-off) ----------`);
@@ -114,7 +115,7 @@ async function collect(site, state, league, { log, save, sleep }) {
       log('  -- progress of each group --');
       for (const name of [...LANES, 'OVER']) {
         const g = state.lanes[name];
-        if (g) log(`  ${name.padEnd(4)} profit ${N(g.net).padStart(9)} | bets ${g.played} | average ${N(g.net / g.played)} a bet | pot ${N(g.pots.gg)}/${N(g.pots.o25)}/${N(g.pots.o15)}/${N(g.pots.add)}`);
+        if (g) log(`  ${name.padEnd(4)} profit ${N(g.net).padStart(9)} | bets ${g.played} | average ${N(g.net / (g.played || 1))} a bet | pot ${N(g.pots.gg)}/${N(g.pots.o25)}/${N(g.pots.o15)}/${N(g.pots.add)}`);
       }
       log('  (pot = carried loss: GG / O2.5 / O1.5 / Add)');
       state.rounds += 1;
