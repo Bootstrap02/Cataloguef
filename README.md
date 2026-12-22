@@ -18,7 +18,6 @@ It reads BetKing virtuals and prints the bets it WOULD place. It has no bet-plac
 - `src/leagues.js` turn order and default teams
 - `data/` (created when run) `log.txt` everything printed, `state.json` pot and balance, `screenshots/` problems
 
-## Target groups
-Each week the top two of the table: 1ST and 2ND (a group is skipped when its Win&GG odd is below 3.00).
-In weeks 1 and 2 the default teams play. 1ST: Arsenal / Inter / Barcelona. 2ND: Man City / Napoli / Real Madrid.
-Both groups use one balance; each keeps its own pot.
+## Target
+Each week only the team that leads the table (1ST), skipped when its Win&GG odd is below 3.00.
+In weeks 1 and 2 the default team plays: Arsenal (EPL), Inter (Serie A), Barcelona (La Liga). Own pot, one ₦10,000 balance.

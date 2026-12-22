@@ -22,7 +22,7 @@ test('results and table', () => {
   const text = 'Team P W D L GF GA GD PTS 01 ARS 35 22 6 7 67 30 37 72 02 BOU 35 17 11 7 50 33 17 62 03 NEW 35 19 5 11 61 48 13 62 04 TOT 35 18 6 11 65 48 17 60 05 LIV 35 17 8 10 56 42 14 59';
   assert.deepStrictEqual(parseTable(text, 2).map((r) => `${r.rank}${r.team}${r.played}`), ['1ARS35', '2BOU35']);
 });
-test('a full turn: 1st is bet, 2nd (Win&GG 2.8) is skipped', async () => {
+test('a full turn: the leader is bet and the result settles the pot', async () => {
   const site = {
     open: async () => {},
     upcoming: async () => ({ week: 36, name: 'Week 36', kickoff: Date.now() + 90000, matches: [{ home: 'BRE', away: 'ARS' }] }),
