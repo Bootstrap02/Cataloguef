@@ -19,5 +19,6 @@ It reads BetKing virtuals and prints the bets it WOULD place. It has no bet-plac
 - `data/` (created when run) `log.txt` everything printed, `state.json` pot and balance, `screenshots/` problems
 
 ## Target groups
-Each week the top four of the table: 1ST, 2ND, 3RD, 4TH (a group is skipped when its Win&GG odd is below 3.00).
-In weeks 1 and 2 only 1ST plays, using the default team. All groups use one balance; each keeps its own pot.
+Each week the top two of the table: 1ST and 2ND (a group is skipped when its Win&GG odd is below 3.00).
+In weeks 1 and 2 the default teams play. 1ST: Arsenal / Inter / Barcelona. 2ND: Man City / Napoli / Real Madrid.
+Both groups use one balance; each keeps its own pot.

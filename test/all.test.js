@@ -20,7 +20,7 @@ test('results and table', () => {
   assert.strictEqual(resultOf(false, { home: 0, away: 2 }), 'O1.5');
   assert.strictEqual(resultOf(true, { home: 2, away: 1 }), 'GG');
   const text = 'Team P W D L GF GA GD PTS 01 ARS 35 22 6 7 67 30 37 72 02 BOU 35 17 11 7 50 33 17 62 03 NEW 35 19 5 11 61 48 13 62 04 TOT 35 18 6 11 65 48 17 60 05 LIV 35 17 8 10 56 42 14 59';
-  assert.deepStrictEqual(parseTable(text).map((r) => `${r.rank}${r.team}${r.played}`), ['1ARS35', '2BOU35', '3NEW35', '4TOT35']);
+  assert.deepStrictEqual(parseTable(text, 2).map((r) => `${r.rank}${r.team}${r.played}`), ['1ARS35', '2BOU35']);
 });
 test('a full turn: 1st is bet, 2nd (Win&GG 2.8) is skipped', async () => {
   const site = {

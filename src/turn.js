@@ -1,17 +1,17 @@
-// One turn: pick the top four of the table, "place" (console only), wait for the results, update each group's pot.
-// One shared balance. Each group (1st, 2nd, 3rd, 4th) keeps its OWN pot, carried across the three leagues.
+// One turn: pick the top two of the table, "place" (console only), wait for the results, update each group's pot.
+// One shared balance. Each group (1st, 2nd) keeps its OWN pot, carried across the three leagues.
 const { fresh, stakes, settle, resultOf } = require('./engine');
 const N = (x) => `N${Math.round(x).toLocaleString('en-NG')}`;
-const LANES = ['1ST', '2ND', '3RD', '4TH'];
+const LANES = ['1ST', '2ND'];
 const laneOf = (state, name) => (state.lanes[name] ||= { pots: fresh(), net: 0, played: 0 });
 const id = (m) => `${m.home}-${m.away}`;
 
-// weeks 1 and 2: only 1st plays, using the default team. Later: the top four of a table that is up to date.
+// weeks 1 and 2: the default teams (1st and 2nd). Later: the top two of a table that is up to date.
 async function pickTeams(site, league, round, log) {
-  if (round.week <= 2) return { '1ST': league.fallback };
+  if (round.week <= 2) return { '1ST': league.fallback, '2ND': league.fallback2 };
   for (let attempt = 1; attempt <= 3; attempt++) {
-    const rows = await site.table();
-    if (rows.length === 4 && rows.every((r) => r.played === round.week - 1)) return Object.fromEntries(rows.map((r) => [LANES[r.rank - 1], r.team]));
+    const rows = (await site.table()).filter((r) => r.rank <= 2);
+    if (rows.length === 2 && rows.every((r) => r.played === round.week - 1)) return Object.fromEntries(rows.map((r) => [LANES[r.rank - 1], r.team]));
     log(`  table is not current (${rows[0] ? `played ${rows[0].played}, need ${round.week - 1}` : 'not readable'}), refreshing`);
     await site.open(league);
   }
